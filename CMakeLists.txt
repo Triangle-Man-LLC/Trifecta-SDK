@@ -15,6 +15,7 @@ else()
 
     set(TRIFECTA_COMMON_SRCS
         common/FS_Trifecta.c
+        common/FS_Trifecta_Packet_Utils.c
         common/FS_Trifecta_Device.c
         common/FS_Trifecta_Device_Utils.c
         common/FS_Trifecta_Networked.c

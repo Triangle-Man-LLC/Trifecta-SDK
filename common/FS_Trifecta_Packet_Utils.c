@@ -28,7 +28,7 @@ int fs_euler_angles_from_packet(const fs_packet_union_t *packet, fs_vector3_t *e
     case C_PACKET_TYPE_INS:
     {
         fs_q_to_euler_angles(&(euler_angles_out->x), &(euler_angles_out->y), &(euler_angles_out->z),
-                             packet->composite.q0, packet->composite.q1, packet->composite.q2, packet->composite.q2, true);
+                             packet->composite.q0, packet->composite.q1, packet->composite.q2, packet->composite.q3, true);
         break;
     }
     case S_PACKET_TYPE_IMU:
@@ -37,7 +37,7 @@ int fs_euler_angles_from_packet(const fs_packet_union_t *packet, fs_vector3_t *e
     case S_PACKET_TYPE_INS:
     {
         fs_q_to_euler_angles(&(euler_angles_out->x), &(euler_angles_out->y), &(euler_angles_out->z),
-                             packet->regular.q0, packet->regular.q1, packet->regular.q2, packet->regular.q2, true);
+                             packet->regular.q0, packet->regular.q1, packet->regular.q2, packet->regular.q3, true);
         break;
     }
     case C2_PACKET_TYPE_IMU:
@@ -46,7 +46,7 @@ int fs_euler_angles_from_packet(const fs_packet_union_t *packet, fs_vector3_t *e
     case C2_PACKET_TYPE_INS:
     {
         fs_q_to_euler_angles(&(euler_angles_out->x), &(euler_angles_out->y), &(euler_angles_out->z),
-                             packet->composite2.q0, packet->composite2.q1, packet->composite2.q2, packet->composite2.q2, true);
+                             packet->composite2.q0, packet->composite2.q1, packet->composite2.q2, packet->composite2.q3, true);
         break;
     }
     default:
@@ -162,10 +162,9 @@ int fs_angular_velocity_raw_from_packet(const fs_packet_union_t *packet, fs_vect
     case S_PACKET_TYPE_RESERVED:
     case S_PACKET_TYPE_INS:
     {
-        angular_velocity->x = (packet->regular.gx0 + packet->regular.gx1 + packet->regular.gx2) * FS_GYRO_SCALER_DPS / (3.0f * (float)INT16_MAX);
-        angular_velocity->y = (packet->regular.gy0 + packet->regular.gy1 + packet->regular.gy2) * FS_GYRO_SCALER_DPS / (3.0f * (float)INT16_MAX);
-        angular_velocity->z = (packet->regular.gz0 + packet->regular.gz1 + packet->regular.gz2) * FS_GYRO_SCALER_DPS / (3.0f * (float)INT16_MAX);
-        break;
+        // fs_imu_regular_packet carries only the fused omega_x0/y0/z0; it has no
+        // per-sensor raw gyro fields, so there is nothing raw to report.
+        return -1;
     }
     case C2_PACKET_TYPE_IMU:
     case C2_PACKET_TYPE_AHRS:
@@ -191,6 +190,10 @@ int fs_acceleration_from_packet(const fs_packet_union_t *packet, fs_vector3_t *a
 {
     if (!packet || !acceleration)
         return -1;
+    // acc_x/acc_y/acc_z are documented in fs_imu_*_packet as already-compensated
+    // acceleration in m s^-2, so they are taken as-is. The earlier
+    // "* FS_ACCEL_SCALER_Gs / INT16_MAX" here scaled a physical value by ~1.2e-4,
+    // which reported roughly zero gravity for a stationary device.
     switch (packet->composite.type)
     {
     case C_PACKET_TYPE_IMU:
@@ -198,9 +201,9 @@ int fs_acceleration_from_packet(const fs_packet_union_t *packet, fs_vector3_t *a
     case C_PACKET_TYPE_RESERVED:
     case C_PACKET_TYPE_INS:
     {
-        acceleration->x = packet->composite.acc_x * FS_ACCEL_SCALER_Gs / ((float)INT16_MAX);
-        acceleration->y = packet->composite.acc_y * FS_ACCEL_SCALER_Gs / ((float)INT16_MAX);
-        acceleration->z = packet->composite.acc_z * FS_ACCEL_SCALER_Gs / ((float)INT16_MAX);
+        acceleration->x = packet->composite.acc_x;
+        acceleration->y = packet->composite.acc_y;
+        acceleration->z = packet->composite.acc_z;
         break;
     }
     case S_PACKET_TYPE_IMU:
@@ -208,10 +211,9 @@ int fs_acceleration_from_packet(const fs_packet_union_t *packet, fs_vector3_t *a
     case S_PACKET_TYPE_RESERVED:
     case S_PACKET_TYPE_INS:
     {
-        acceleration->x = packet->regular.acc_x * FS_ACCEL_SCALER_Gs / ((float)INT16_MAX);
-        acceleration->y = packet->regular.acc_y * FS_ACCEL_SCALER_Gs / ((float)INT16_MAX);
-        acceleration->z = packet->regular.acc_z * FS_ACCEL_SCALER_Gs / ((float)INT16_MAX);
-
+        acceleration->x = packet->regular.acc_x;
+        acceleration->y = packet->regular.acc_y;
+        acceleration->z = packet->regular.acc_z;
         break;
     }
     case C2_PACKET_TYPE_IMU:
@@ -219,9 +221,11 @@ int fs_acceleration_from_packet(const fs_packet_union_t *packet, fs_vector3_t *a
     case C2_PACKET_TYPE_RESERVED:
     case C2_PACKET_TYPE_INS:
     {
-        acceleration->x = packet->composite.acc_x * FS_ACCEL_SCALER_Gs / ((float)INT16_MAX);
-        acceleration->y = packet->composite.acc_y * FS_ACCEL_SCALER_Gs / ((float)INT16_MAX);
-        acceleration->z = packet->composite.acc_z * FS_ACCEL_SCALER_Gs / ((float)INT16_MAX);
+        // Must read the composite2 member; composite and composite2 are different
+        // layouts inside the same union and only happen to agree on the type field.
+        acceleration->x = packet->composite2.acc_x;
+        acceleration->y = packet->composite2.acc_y;
+        acceleration->z = packet->composite2.acc_z;
         break;
     }
     default:
@@ -232,7 +236,7 @@ int fs_acceleration_from_packet(const fs_packet_union_t *packet, fs_vector3_t *a
 
 int fs_acceleration_raw_from_packet(const fs_packet_union_t *packet, fs_vector3_t *acceleration)
 {
-    if (!packet || !angular_velocity)
+    if (!packet || !acceleration)
         return -1;
     switch (packet->composite.type)
     {
@@ -241,9 +245,9 @@ int fs_acceleration_raw_from_packet(const fs_packet_union_t *packet, fs_vector3_
     case C_PACKET_TYPE_RESERVED:
     case C_PACKET_TYPE_INS:
     {
-        angular_velocity->x = (packet->composite.ax0 + packet->composite.ax1 + packet->composite.ax2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
-        angular_velocity->y = (packet->composite.ay0 + packet->composite.ay1 + packet->composite.ay2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
-        angular_velocity->z = (packet->composite.az0 + packet->composite.az1 + packet->composite.az2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
+        acceleration->x = (packet->composite.ax0 + packet->composite.ax1 + packet->composite.ax2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
+        acceleration->y = (packet->composite.ay0 + packet->composite.ay1 + packet->composite.ay2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
+        acceleration->z = (packet->composite.az0 + packet->composite.az1 + packet->composite.az2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
         break;
     }
     case S_PACKET_TYPE_IMU:
@@ -251,19 +255,17 @@ int fs_acceleration_raw_from_packet(const fs_packet_union_t *packet, fs_vector3_
     case S_PACKET_TYPE_RESERVED:
     case S_PACKET_TYPE_INS:
     {
-        angular_velocity->x = (packet->regular.ax0 + packet->regular.ax1 + packet->regular.ax2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
-        angular_velocity->y = (packet->regular.ay0 + packet->regular.ay1 + packet->regular.ay2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
-        angular_velocity->z = (packet->regular.az0 + packet->regular.az1 + packet->regular.az2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
-        break;
+        // fs_imu_regular_packet has no per-sensor raw accel fields.
+        return -1;
     }
     case C2_PACKET_TYPE_IMU:
     case C2_PACKET_TYPE_AHRS:
     case C2_PACKET_TYPE_RESERVED:
     case C2_PACKET_TYPE_INS:
     {
-        angular_velocity->x = (packet->composite2.ax0 + packet->composite2.ax1 + packet->composite2.ax2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
-        angular_velocity->y = (packet->composite2.ay0 + packet->composite2.ay1 + packet->composite2.ay2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
-        angular_velocity->z = (packet->composite2.az0 + packet->composite2.az1 + packet->composite2.az2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
+        acceleration->x = (packet->composite2.ax0 + packet->composite2.ax1 + packet->composite2.ax2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
+        acceleration->y = (packet->composite2.ay0 + packet->composite2.ay1 + packet->composite2.ay2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
+        acceleration->z = (packet->composite2.az0 + packet->composite2.az1 + packet->composite2.az2) * FS_ACCEL_SCALER_Gs / (3.0f * (float)INT16_MAX);
         break;
     }
     default:
