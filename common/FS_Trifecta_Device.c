@@ -610,32 +610,40 @@ int fs_get_velocity(fs_device_info_t *device_handle, fs_vector3_t *velocity_buff
         return -1;
     switch (pkt->composite.type)
     {
-    case C_PACKET_TYPE_IMU:
-    case C_PACKET_TYPE_AHRS:
-    case S_PACKET_TYPE_IMU:
-    case S_PACKET_TYPE_AHRS:
     case C2_PACKET_TYPE_IMU:
     case C2_PACKET_TYPE_AHRS:
-    {
-        // Note: No velocity available from IMU
-        return -1;
-    }
-    case C_PACKET_TYPE_INS:
-    case S_PACKET_TYPE_INS:
-    case C2_PACKET_TYPE_INS:
-    case C_PACKET_TYPE_RESERVED:
-    case S_PACKET_TYPE_RESERVED:
     case C2_PACKET_TYPE_RESERVED:
+    case C2_PACKET_TYPE_INS:
     {
         velocity_buffer->x = pkt->composite2.vx;
         velocity_buffer->y = pkt->composite2.vy;
         velocity_buffer->z = pkt->composite2.vz;
         break;
     }
+    case C642_PACKET_TYPE_IMU:
+    case C642_PACKET_TYPE_AHRS:
+    case C642_PACKET_TYPE_RESERVED:
+    case C642_PACKET_TYPE_INS:
+    {
+        velocity_buffer->x = pkt->composite64_2.vx;
+        velocity_buffer->y = pkt->composite64_2.vy;
+        velocity_buffer->z = pkt->composite64_2.vz;
+        break;
+    }
     default:
+        // Note: C/S/C64/S64 layouts do not carry velocity fields; reading
+        // composite2.* through those packets would return overlapping garbage.
         return -1;
     }
     return 0;
+}
+
+int fs_get_device_diagnostics(fs_device_info_t *device_handle, uint8_t *diagnostic_flags)
+{
+    if (!device_handle || !diagnostic_flags)
+        return -1;
+
+    return fs_gnss_status_from_packet(&device_handle->last_received_packet, diagnostic_flags);
 }
 
 int fs_get_movement_state(fs_device_info_t *device_handle, fs_run_status_t *device_state_buffer)
@@ -688,29 +696,29 @@ int fs_get_position(fs_device_info_t *device_handle, fs_vector3_d_t *position_bu
         return -1;
     switch (pkt->composite.type)
     {
-    case C_PACKET_TYPE_IMU:
-    case C_PACKET_TYPE_AHRS:
-    case S_PACKET_TYPE_IMU:
-    case S_PACKET_TYPE_AHRS:
     case C2_PACKET_TYPE_IMU:
     case C2_PACKET_TYPE_AHRS:
-    {
-        // Note: No position available from IMU
-        return -1;
-    }
-    case C_PACKET_TYPE_INS:
-    case S_PACKET_TYPE_INS:
-    case C2_PACKET_TYPE_INS:
-    case C_PACKET_TYPE_RESERVED:
-    case S_PACKET_TYPE_RESERVED:
     case C2_PACKET_TYPE_RESERVED:
+    case C2_PACKET_TYPE_INS:
     {
         position_buffer->x = pkt->composite2.rx;
         position_buffer->y = pkt->composite2.ry;
         position_buffer->z = pkt->composite2.rz;
         break;
     }
+    case C642_PACKET_TYPE_IMU:
+    case C642_PACKET_TYPE_AHRS:
+    case C642_PACKET_TYPE_RESERVED:
+    case C642_PACKET_TYPE_INS:
+    {
+        position_buffer->x = pkt->composite64_2.rx;
+        position_buffer->y = pkt->composite64_2.ry;
+        position_buffer->z = pkt->composite64_2.rz;
+        break;
+    }
     default:
+        // Note: C/S/C64/S64 layouts do not carry GNSS position fields; reading
+        // composite2.* through those packets would return overlapping garbage.
         return -1;
     }
     return 0;

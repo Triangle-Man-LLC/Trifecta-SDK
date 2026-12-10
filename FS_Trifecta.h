@@ -197,10 +197,20 @@ extern "C"
 
     /// @brief Retrieve the latest device position.
     /// Note that for non-GNSS stabilized systems, there is very little meaning to this value.
+    /// Only long-format (C2/C642) packets carry GNSS position fields; other
+    /// packet layouts return -1.
     /// @param device_handle Device handle
     /// @param position_buffer Pointer to the position buffer.
     /// @return 0 on success.
     FS_API int fs_get_position(fs_device_info_t *device_handle, fs_vector3_d_t *position_buffer);
+
+    /// @brief Retrieve the diagnostic status bitflags (fs_device_diagnostic_flags_t)
+    /// of the last received packet: GNSS availability / RTK solution status,
+    /// UTC sync state, IMU health, etc.
+    /// @param device_handle Device handle
+    /// @param diagnostic_flags Output buffer for the diagnostic flags bitmask.
+    /// @return 0 on success.
+    FS_API int fs_get_device_diagnostics(fs_device_info_t *device_handle, uint8_t *diagnostic_flags);
 
     /// @section Helper methods for extracting information from packets.
 
@@ -260,6 +270,22 @@ extern "C"
     /// @return 0 on success.
     FS_API int fs_velocity_from_packet(const fs_packet_union_t *packet, fs_vector3_t *velocity);
 
+    /// @brief Retrieve the heading (yaw angle, deg) from the packet's quaternion.
+    /// For GNSS-stabilized heading, verify FS_DEVICE_DIAG_GNSS_RTK_MB via
+    /// fs_gnss_status_from_packet() first.
+    /// @param packet The packet.
+    /// @param heading_deg Output buffer for the heading in degrees.
+    /// @return 0 on success.
+    FS_API int fs_heading_from_packet(const fs_packet_union_t *packet, float *heading_deg);
+
+    /// @brief Retrieve the GNSS/INS diagnostic status bitflags from the packet
+    /// (fs_device_diagnostic_flags_t bitmask: GNSS availability, RTK fix/float/
+    /// moving-baseline status, UTC sync, IMU health, ...).
+    /// @param packet The packet.
+    /// @param diagnostic_flags Output buffer for the diagnostic flags bitmask.
+    /// @return 0 on success.
+    FS_API int fs_gnss_status_from_packet(const fs_packet_union_t *packet, uint8_t *diagnostic_flags);
+
     /// @section Device configuration methods
 
     /// @brief Sets the device name. Note that changes are applied on restart.
@@ -296,13 +322,13 @@ extern "C"
 
     /// @brief Set the GNSS baseline. Only applicable for GNSS-enabled devices, such as Trifecta-M series.
     /// @param device_handle
-    /// @param baseline <x,y,z> baseline between GNSS_1 and GNSS_0 antennas. Unit in neters [m].
+    /// @param baseline <x,y,z> baseline between GNSS_1 and GNSS_0 antennas. Unit in meters [m].
     /// @return 0 on success.
     FS_API int fs_set_gnss_baseline(fs_device_info_t *device_handle, fs_vector3_t baseline);
 
     /// @brief Set the GNSS lever arm. Only applicable for GNSS-enabled devices, such as Trifecta-M series.
     /// @param device_handle
-    /// @param baseline <x,y,z> lever arm between GNSS_0 antenna and the IMU mounting point. Unit in neters [m].
+    /// @param lever_arm <x,y,z> lever arm between GNSS_0 antenna and the IMU mounting point. Unit in meters [m].
     /// @return 0 on success.
     FS_API int fs_set_gnss_lever_arm(fs_device_info_t *device_handle, fs_vector3_t lever_arm);
 
@@ -314,11 +340,26 @@ extern "C"
     FS_API int fs_set_ahrs_heading(fs_device_info_t *device_handle, float heading_deg);
 
     /// @brief Manually set the INS position, this is typically used to update the device position from an
-    /// external GNSS system.
+    /// external GNSS system. The position is sent as WGS84 latitude/longitude/height.
     /// @param device_handle Device handle
-    /// @param position The position to set to (for now, this function only re-sets position to zero).
+    /// @param position WGS84 position: .x == latitude [deg], .y == longitude [deg], .z == height [m].
     /// @return 0 on success.
     FS_API int fs_set_ins_position(fs_device_info_t *device_handle, fs_vector3_d_t *position);
+
+    /// @brief Set the device date/time. If a PPS signal was detected in the last
+    /// second, the device will backdate the time to the PPS edge.
+    /// @param device_handle Device handle
+    /// @param day Day of month (1-31)
+    /// @param month Month (1-12)
+    /// @param year Full year (>= 2020)
+    /// @param hour Hour (0-23)
+    /// @param minute Minute (0-59)
+    /// @param second Second (0-60, leap seconds allowed)
+    /// @param millisecond Millisecond (0-999)
+    /// @param timezone_hours Time zone offset from UTC in hours (-14..+14)
+    /// @return 0 on success.
+    FS_API int fs_set_date_time(fs_device_info_t *device_handle, int day, int month, int year,
+                                int hour, int minute, int second, int millisecond, int timezone_hours);
 
     /// @section
 

@@ -316,6 +316,28 @@ int fs_set_ahrs_heading(fs_device_info_t *device_handle, float heading_deg)
   return fs_send_command(device_handle, send_buf, send_len);
 }
 
+int fs_set_date_time(fs_device_info_t *device_handle, int day, int month, int year,
+                     int hour, int minute, int second, int millisecond, int timezone_hours)
+{
+  if (!device_handle)
+    return -1;
+  if (day < 1 || day > 31 || month < 1 || month > 12 || year < 2020 ||
+      hour < 0 || hour > 23 || minute < 0 || minute > 59 ||
+      second < 0 || second > 60 || millisecond < 0 || millisecond > 999 ||
+      timezone_hours < -14 || timezone_hours > 14)
+  {
+    fs_log_output("[Trifecta] %d-%d-%d %d:%02d:%02d.%d (TZ %d) is an invalid date/time!",
+                  year, month, day, hour, minute, second, millisecond, timezone_hours);
+    return -1;
+  }
+
+  char send_buf[FS_MAX_CMD_LENGTH];
+  snprintf(send_buf, FS_MAX_CMD_LENGTH, ";%c%d,%d,%d,%02d:%02d:%02d.%03d,%d;",
+           CMD_SET_DATE_TIME, day, month, year, hour, minute, second, millisecond, timezone_hours);
+  size_t send_len = fs_safe_strnlen(send_buf, sizeof(send_buf));
+  return fs_send_command(device_handle, send_buf, send_len);
+}
+
 int fs_set_ins_position(fs_device_info_t *device_handle, fs_vector3_d_t *position)
 {
   char send_buf[FS_MAX_CMD_LENGTH];

@@ -89,9 +89,106 @@ int fs_lat_long_from_packet(const fs_packet_union_t *packet, fs_vector3_d_t *lat
         lat_long_height->z = packet->composite2.rz; // Height [m]
         break;
     }
+    case C642_PACKET_TYPE_IMU:
+    case C642_PACKET_TYPE_AHRS:
+    case C642_PACKET_TYPE_RESERVED:
+    case C642_PACKET_TYPE_INS:
+    {
+        lat_long_height->x = packet->composite64_2.rx; // Latitude [deg]
+        lat_long_height->y = packet->composite64_2.ry; // Longitude [deg]
+        lat_long_height->z = packet->composite64_2.rz; // Height [m]
+        break;
+    }
+    default:
+        return -1; // Layouts without GNSS fields (C/S/C64/S64) carry no position.
+    }
+    return 0;
+}
+
+/// @brief Retrieve the GNSS/INS diagnostic status bitflags from the packet.
+/// The flags are a bitmask of fs_device_diagnostic_flags_t (GNSS availability,
+/// RTK fix/float/moving-baseline status, UTC sync, IMU health, ...).
+/// @param packet The packet.
+/// @param diagnostic_flags Output buffer for the fs_device_diagnostic_flags_t bitmask.
+/// @return 0 on success.
+int fs_gnss_status_from_packet(const fs_packet_union_t *packet, uint8_t *diagnostic_flags)
+{
+    if (!packet || !diagnostic_flags)
+        return -1;
+    switch (packet->composite.type)
+    {
+    case C_PACKET_TYPE_IMU:
+    case C_PACKET_TYPE_AHRS:
+    case C_PACKET_TYPE_RESERVED:
+    case C_PACKET_TYPE_INS:
+    {
+        *diagnostic_flags = packet->composite.diagnostic_flag;
+        break;
+    }
+    case S_PACKET_TYPE_IMU:
+    case S_PACKET_TYPE_AHRS:
+    case S_PACKET_TYPE_RESERVED:
+    case S_PACKET_TYPE_INS:
+    {
+        *diagnostic_flags = packet->regular.diagnostic_flag;
+        break;
+    }
+    case C2_PACKET_TYPE_IMU:
+    case C2_PACKET_TYPE_AHRS:
+    case C2_PACKET_TYPE_RESERVED:
+    case C2_PACKET_TYPE_INS:
+    {
+        *diagnostic_flags = packet->composite2.diagnostic_flag;
+        break;
+    }
+    case C64_PACKET_TYPE_IMU:
+    case C64_PACKET_TYPE_AHRS:
+    case C64_PACKET_TYPE_RESERVED:
+    case C64_PACKET_TYPE_INS:
+    {
+        *diagnostic_flags = packet->composite64.diagnostic_flag;
+        break;
+    }
+    case S64_PACKET_TYPE_IMU:
+    case S64_PACKET_TYPE_AHRS:
+    case S64_PACKET_TYPE_RESERVED:
+    case S64_PACKET_TYPE_INS:
+    {
+        *diagnostic_flags = packet->regular64.diagnostic_flag;
+        break;
+    }
+    case C642_PACKET_TYPE_IMU:
+    case C642_PACKET_TYPE_AHRS:
+    case C642_PACKET_TYPE_RESERVED:
+    case C642_PACKET_TYPE_INS:
+    {
+        *diagnostic_flags = packet->composite64_2.diagnostic_flag;
+        break;
+    }
     default:
         return -1;
     }
+    return 0;
+}
+
+/// @brief Retrieve the heading (yaw angle, degrees) from the packet's quaternion.
+/// Convenience wrapper around fs_euler_angles_from_packet(): heading is the
+/// Z-axis (yaw) component. For GNSS-stabilized heading, check
+/// FS_DEVICE_DIAG_GNSS_RTK_MB via fs_gnss_status_from_packet() first.
+/// @param packet The packet.
+/// @param heading_deg Output buffer for the heading in degrees.
+/// @return 0 on success.
+int fs_heading_from_packet(const fs_packet_union_t *packet, float *heading_deg)
+{
+    if (!packet || !heading_deg)
+        return -1;
+
+    fs_vector3_t euler;
+    int ret = fs_euler_angles_from_packet(packet, &euler);
+    if (ret != 0)
+        return ret;
+
+    *heading_deg = euler.z; // Yaw about the body Z axis, degrees.
     return 0;
 }
 
@@ -394,8 +491,18 @@ int fs_velocity_from_packet(const fs_packet_union_t *packet, fs_vector3_t *veloc
         velocity->z = packet->composite2.vz;
         break;
     }
+    case C642_PACKET_TYPE_IMU:
+    case C642_PACKET_TYPE_AHRS:
+    case C642_PACKET_TYPE_RESERVED:
+    case C642_PACKET_TYPE_INS:
+    {
+        velocity->x = packet->composite64_2.vx;
+        velocity->y = packet->composite64_2.vy;
+        velocity->z = packet->composite64_2.vz;
+        break;
+    }
     default:
-        return -1;
+        return -1; // Layouts without velocity fields (C/S/C64/S64) carry no velocity vector.
     }
     return 0;
 }
