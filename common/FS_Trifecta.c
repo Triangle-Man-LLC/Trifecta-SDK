@@ -19,6 +19,8 @@
 #include "FS_Trifecta_Interfaces.h"
 #include "FS_Trifecta_Networked.h"
 #include "FS_Trifecta_Serial.h"
+#include "FS_Trifecta_I2C.h"
+#include "FS_Trifecta_BLE.h"
 #include "FS_Trifecta_Device.h"
 
 static inline int fs_send_command(fs_device_info_t *device_handle, void *payload, size_t length)
@@ -29,13 +31,22 @@ static inline int fs_send_command(fs_device_info_t *device_handle, void *payload
   {
   case FS_COMMUNICATION_MODE_UART:
   case FS_COMMUNICATION_MODE_USB_CDC:
-  case FS_COMMUNICATION_MODE_I2C:
   case FS_COMMUNICATION_MODE_SPI:
     result = fs_serial_send_message(device_handle, payload, length);
     break;
   case FS_COMMUNICATION_MODE_TCP_UDP:
   case FS_COMMUNICATION_MODE_TCP_UDP_AP:
     result = fs_network_send_message(device_handle, payload, length);
+    break;
+  case FS_COMMUNICATION_MODE_I2C:
+    // Deliberately not grouped with the serial modes. I2C mode used to fall through to
+    // fs_serial_send_message() here, which wrote a command to a serial port that I2C mode
+    // never opened - so the call reported success while the device saw nothing at all. A
+    // transport that silently does nothing is worse than one that fails, hence its own case.
+    result = fs_i2c_send_message(device_handle, payload, length);
+    break;
+  case FS_COMMUNICATION_MODE_BLE:
+    result = fs_ble_send_message(device_handle, payload, length);
     break;
   default:
     fs_log_critical("[Trifecta-Network] Error: Unsupported communication mode!");

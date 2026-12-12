@@ -253,11 +253,16 @@ int fs_device_parse_packet(fs_device_info_t *device_handle, const void *rx_buf, 
 
     switch (source)
     {
-    // UDP, I2C, and SPI modes all transfer binary data packets.
+    // UDP, I2C, SPI, and BLE modes all transfer binary data packets.
+    //
+    // BLE belongs here rather than with the serial modes because a GATT notification carries
+    // the packet bytes verbatim; the Base64 encoding is only a property of the text-oriented
+    // serial paths, where a stray control byte would otherwise corrupt the stream.
     case FS_COMMUNICATION_MODE_TCP_UDP:
     case FS_COMMUNICATION_MODE_TCP_UDP_AP:
     case FS_COMMUNICATION_MODE_I2C:
     case FS_COMMUNICATION_MODE_SPI:
+    case FS_COMMUNICATION_MODE_BLE:
     {
         int packets = segment_packets(device_handle, rx_buf, rx_len);
         if (packets < 0)
@@ -280,10 +285,9 @@ int fs_device_parse_packet(fs_device_info_t *device_handle, const void *rx_buf, 
         fs_log_output("[Trifecta-Device] Successfully processed packets!");
     }
     break;
-    // BLE/CAN driver support will be added in the future, for platforms which support them.
-    case FS_COMMUNICATION_MODE_BLE:
+    // CAN driver support will be added in the future, for platforms which support it.
     case FS_COMMUNICATION_MODE_CAN:
-        fs_log_output("[Trifecta-Device] These modes are not yet supported!");
+        fs_log_output("[Trifecta-Device] This mode is not yet supported!");
         return -1;
     default:
         fs_log_output("[Trifecta-Device] Unknown packet source!");

@@ -9,6 +9,11 @@ target_sources(DriverTrifecta PRIVATE
     linux/FS_Trifecta_Interfaces.c
     linux/FS_Trifecta_Interfaces_Serial.c
     linux/FS_Trifecta_Interfaces_Networked.c
+    linux/FS_Trifecta_Interfaces_I2C.c
+    # Linux BLE would need BlueZ over D-Bus, which is a larger port than this transport
+    # deserves on its own. The stub keeps the symbols defined so callers get a clean
+    # "unsupported" instead of an unresolved reference at link time.
+    common/FS_Trifecta_Interfaces_Unsupported_BLE.c
 )
 
 # Linux-specific definitions

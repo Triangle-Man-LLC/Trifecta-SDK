@@ -99,6 +99,12 @@ target_sources(DriverTrifecta PRIVATE
     android/FS_Trifecta_Interfaces_Serial.c
     android/FS_Trifecta_Interfaces_Networked.c
     android/FS_Trifecta_JNI_Packet_Unpack.c
+    # Android has both an I2C adapter and a BLE radio, but neither is reachable without
+    # a JNI bridge (I2C additionally needs USB host). The stubs keep the symbols defined so
+    # callers get a clean "unsupported" instead of an unresolved reference; see
+    # FS_Trifecta_Interfaces_Unsupported_*.c for the rationale.
+    common/FS_Trifecta_Interfaces_Unsupported_I2C.c
+    common/FS_Trifecta_Interfaces_Unsupported_BLE.c
 )
 
 target_compile_definitions(DriverTrifecta PRIVATE PLATFORM_ANDROID)

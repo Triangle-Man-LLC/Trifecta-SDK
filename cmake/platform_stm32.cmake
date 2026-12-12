@@ -52,7 +52,13 @@ file(GLOB_RECURSE TRIFECTA_STM32_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/stm32/${STM32_SERIES}/*.c"
 )
 
-target_sources(DriverTrifecta PRIVATE ${TRIFECTA_STM32_SOURCES})
+# The STM32 has both an I2C peripheral and BLE on its larger parts, but this port has no
+# wiring for either yet, so both report unsupported. Swap these two lines for real backends
+# as they are written; nothing else in the driver needs to change.
+target_sources(DriverTrifecta PRIVATE ${TRIFECTA_STM32_SOURCES}
+    common/FS_Trifecta_Interfaces_Unsupported_I2C.c
+    common/FS_Trifecta_Interfaces_Unsupported_BLE.c
+)
 
 # Include dirs (HAL/CMSIS must be provided by parent project)
 target_include_directories(DriverTrifecta PUBLIC

@@ -162,6 +162,124 @@ extern "C"
     /// @return 0 on success, or a negative error code on failure.
     int fs_attempt_reconnect_serial(fs_device_info_t *device_handle);
 
+    /// -- I2C: this driver is the bus master, the device is the slave --
+
+    /// @brief Whether the platform can act as an I2C master at all.
+    /// Follows the same convention as fs_platform_supported_serial_interrupts(): a device
+    /// handle of a negative value means "not available on this platform", and callers must
+    /// not attempt to open the bus. Desktop Windows has no usable general-purpose I2C
+    /// master, so it reports unsupported rather than failing at runtime.
+    /// @return 0 if I2C is supported, -1 if not.
+    int fs_platform_supported_i2c();
+
+    /// @brief Opens the I2C bus and selects the device's slave address.
+    /// Stores the resulting bus handle in device_handle->device_params.i2c_port.
+    /// @param device_handle Pointer to the device information structure.
+    /// @return 0 on success, or a negative error code on failure.
+    int fs_init_i2c_driver(fs_device_info_t *device_handle);
+
+    /// @brief Closes the I2C bus and releases the associated platform resources.
+    /// @param device_handle Pointer to the device information structure.
+    /// @return 0 on success, or a negative error code on failure.
+    int fs_shutdown_i2c_driver(fs_device_info_t *device_handle);
+
+    /// @brief Writes raw bytes to the device over I2C.
+    ///
+    /// Used for control only. There is no telemetry path here: the device is a slave and
+    /// cannot push, so all telemetry arrives via fs_receive_i2c().
+    /// @param device_handle Pointer to the device information structure.
+    /// @param tx_buffer Pointer to the data buffer to transmit.
+    /// @param length_bytes Number of bytes to transmit.
+    /// @param timeout_micros Timeout for the operation in microseconds.
+    /// @return Number of bytes sent on success, or a negative error code on failure.
+    ssize_t fs_transmit_i2c(fs_device_info_t *device_handle, void *tx_buffer, size_t length_bytes, int timeout_micros);
+
+    /// @brief Reads raw bytes from the device over I2C.
+    ///
+    /// I2C carries no framing, so the caller must request exactly
+    /// FS_TRIFECTA_I2C_PACKET_LENGTH bytes in a single transaction. Because the device
+    /// only pushes a sample when it has one, a read may legitimately find the slave buffer
+    /// empty; backends must report that as a miss rather than returning all-0xFF bytes,
+    /// which would be indistinguishable from real data to the packet parser.
+    /// @param device_handle Pointer to the device information structure.
+    /// @param rx_buffer Pointer to the buffer to store received data.
+    /// @param length_bytes Number of bytes to receive.
+    /// @param timeout_micros Timeout for the operation in microseconds.
+    /// @return Number of bytes received on success, 0 if no sample was pending, or a
+    ///         negative error code on failure.
+    ssize_t fs_receive_i2c(fs_device_info_t *device_handle, void *rx_buffer, size_t length_bytes, int timeout_micros);
+
+    /// -- BLE: this driver is the GATT client, the device is the peripheral --
+
+    /// @brief Whether the platform has any BLE capability.
+    /// @return 0 if BLE is supported, -1 if not.
+    int fs_platform_supported_ble();
+
+    /// @brief Scans for nearby Trifecta devices and fills in their addresses.
+    ///
+    /// Discovery is inherently platform-specific and blocking for the duration of the scan.
+    /// Backends should filter on FS_TRIFECTA_BLE_SERVICE_UUID so callers only see devices
+    /// that actually run this firmware.
+    /// @param ip_addr_list Buffer of at least FS_MAX_NUMBER_DEVICES address strings, each
+    ///                      FS_TRIFECTA_BLE_ADDR_STR_LENGTH bytes. Receives MAC addresses.
+    /// @param num_devices On input the capacity of ip_addr_list, on output the number found.
+    /// @param timeout_micros How long to scan for.
+    /// @return Number of devices discovered, or a negative error code on failure.
+    ssize_t fs_ble_scan_for_devices(char ip_addr_list[FS_MAX_NUMBER_DEVICES][FS_TRIFECTA_BLE_ADDR_STR_LENGTH], int *num_devices, int timeout_micros);
+
+    /// @brief Connects to the device over BLE and performs GATT service discovery.
+    ///
+    /// On success this resolves the three characteristic handles and requests the MTU from
+    /// FS_TRIFECTA_BLE_REQUESTED_MTU. Notification subscription is a separate step
+    /// (fs_ble_subscribe_telemetry) because it must happen after the caller is ready to
+    /// receive, and because a failed subscription leaves the connection usable for commands.
+    /// @param device_handle Pointer to the device information structure.
+    /// @return 0 on success, or a negative error code on failure.
+    int fs_init_ble_driver(fs_device_info_t *device_handle);
+
+    /// @brief Disconnects from the device and releases all BLE resources.
+    /// @param device_handle Pointer to the device information structure.
+    /// @return 0 on success, or a negative error code on failure.
+    int fs_shutdown_ble_driver(fs_device_info_t *device_handle);
+
+    /// @brief Enables telemetry notifications by writing the TELEMETRY CCCD.
+    /// @param device_handle Pointer to the device information structure.
+    /// @return 0 on success, or a negative error code on failure.
+    int fs_ble_subscribe_telemetry(fs_device_info_t *device_handle);
+
+    /// @brief Writes a command string to the device's COMMANDS characteristic.
+    ///
+    /// GATT writes are capped at MTU - 3 bytes; longer payloads must be rejected by the
+    /// backend rather than silently truncated, or the device will parse a partial command.
+    /// @param device_handle Pointer to the device information structure.
+    /// @param tx_buffer Pointer to the data buffer to transmit.
+    /// @param length_bytes Number of bytes to transmit.
+    /// @param timeout_micros Timeout for the operation in microseconds.
+    /// @return Number of bytes sent on success, or a negative error code on failure.
+    ssize_t fs_transmit_ble(fs_device_info_t *device_handle, void *tx_buffer, size_t length_bytes, int timeout_micros);
+
+    /// @brief Receives the next telemetry notification from the device.
+    ///
+    /// Notifications are delivered asynchronously by the platform stack, so this typically
+    /// waits on a semaphore or callback rather than polling the bus. Returns 0 on timeout
+    /// with nothing received.
+    /// @param device_handle Pointer to the device information structure.
+    /// @param rx_buffer Pointer to the buffer to store received data.
+    /// @param length_bytes Maximum bytes to receive.
+    /// @param timeout_micros Timeout for the operation in microseconds.
+    /// @return Number of bytes received, 0 on timeout, or a negative error code on failure.
+    ssize_t fs_receive_ble(fs_device_info_t *device_handle, void *rx_buffer, size_t length_bytes, int timeout_micros);
+
+    /// @brief Attempts to reconnect to the device over I2C.
+    /// @param device_handle Pointer to the device information structure.
+    /// @return 0 on success, or a negative error code on failure.
+    int fs_attempt_reconnect_i2c(fs_device_info_t *device_handle);
+
+    /// @brief Attempts to reconnect to the device over BLE.
+    /// @param device_handle Pointer to the device information structure.
+    /// @return 0 on success, or a negative error code on failure.
+    int fs_attempt_reconnect_ble(fs_device_info_t *device_handle);
+
     /// @brief Logs a formatted message to the output stream.
     /// @param format Format string for the log message.
     /// @param ... Additional arguments for the format string.
