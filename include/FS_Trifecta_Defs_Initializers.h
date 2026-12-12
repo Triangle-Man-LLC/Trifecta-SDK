@@ -77,6 +77,21 @@
         .baudrate = 0,                                             \
         .ping = 0,                                                 \
         .hp_timestamp = 0,                                         \
+        .i2c_address = FS_TRIFECTA_I2C_DEFAULT_ADDRESS,            \
+        .i2c_clock_hz = FS_TRIFECTA_I2C_DEFAULT_CLOCK_HZ,          \
+        .i2c_port = -1,                                            \
+        .i2c_handle = 0,                                           \
+        .i2c_sda_gpio = -1,                                        \
+        .i2c_scl_gpio = -1,                                        \
+        .i2c_path = {0},                                           \
+        .i2c_driver_open = false,                                  \
+        .ble_addr = {0},                                           \
+        .ble_conn = NULL,                                          \
+        .ble_mtu = 0,                                              \
+        .ble_handle_telemetry = 0,                                 \
+        .ble_handle_commands = 0,                                  \
+        .ble_handle_informational = 0,                             \
+        .ble_telemetry_subscribed = false,                         \
     })
 
 #define FS_DEVICE_DESCRIPTOR_BLANK                               \

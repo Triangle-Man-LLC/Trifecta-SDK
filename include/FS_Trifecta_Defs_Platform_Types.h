@@ -65,6 +65,21 @@ typedef SSIZE_T ssize_t;
 typedef intptr_t fs_sock_t;
 typedef intptr_t fs_serial_handle_t;
 
+/// @brief Opaque handle for an opened I2C bus, owned by the platform backend.
+///
+/// intptr_t rather than void* because the common layer never dereferences it. Linux
+/// stores a file descriptor for /dev/i2c-N; ESP-IDF and STM32 store a peripheral index
+/// or adapter pointer; Android stores an index into the USB Host device table.
+typedef intptr_t fs_i2c_handle_t;
+
+/// @brief Opaque handle identifying a live BLE GATT connection, owned by the backend.
+///
+/// void* rather than intptr_t because every platform here needs a *compound* handle that
+/// does not fit in a scalar: Android holds a BluetoothGatt object, Windows holds a
+/// BLEDevice plus a GattDeviceService, and Linux holds a connection index alongside a
+/// BlueZ object path. Backends cast to their own struct pointer.
+typedef void *fs_ble_handle_t;
+
 #if defined(__linux__)
 typedef void *fs_thread_func_t;
 #define FS_THREAD_RETVAL NULL

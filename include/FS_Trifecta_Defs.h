@@ -28,6 +28,7 @@
 #include "FS_Trifecta_Defs_Packets.h"
 #include "FS_Trifecta_Defs_J1939.h"
 #include "FS_Trifecta_Defs_I2C.h"
+#include "FS_Trifecta_Defs_BLE.h"
 #include "FS_Trifecta_Defs_Communication.h"
 #include "FS_Trifecta_Defs_Ringbuffer.h"
 #include "FS_Trifecta_Defs_Mutex.h"
@@ -99,6 +100,25 @@ extern "C"
         int32_t baudrate;
         int32_t ping;          // Time since last received communication from device
         uint64_t hp_timestamp; // If serial interrupt mode is enabled, this enables accurate timestamping of most recent packet.
+
+        // --- I2C mode (this driver is the bus master, the device is the slave) ---
+        int i2c_address;       // 7-bit slave address, unshifted. See FS_TRIFECTA_I2C_DEFAULT_ADDRESS.
+        int i2c_clock_hz;      // Bus clock in Hz; must match the firmware slave or data corrupts silently.
+        int i2c_port;          // Controller/adapter number: I2C_NUM_1 on ESP-IDF and STM32, 1 for "/dev/i2c-1".
+        fs_i2c_handle_t i2c_handle; // Platform handle: a Linux/Android file descriptor, NULL elsewhere.
+        int i2c_sda_gpio;      // Embedded only, -1 where the pins are fixed by the SoC or unused.
+        int i2c_scl_gpio;      // Embedded only, -1 where the pins are fixed by the SoC or unused.
+        char i2c_path[128];    // Bus path where the platform needs one, e.g. "/dev/i2c-1".
+        bool i2c_driver_open;  // True once the backend has installed a driver; guards shutdown.
+
+        // --- BLE mode (this driver is the GATT client, the device is the peripheral) ---
+        char ble_addr[FS_TRIFECTA_BLE_ADDR_STR_LENGTH]; // Remote MAC, e.g. "AA:BB:CC:DD:EE:FF".
+        fs_ble_handle_t ble_conn; // Opaque GATT connection handle, managed by the backend.
+        uint16_t ble_mtu;         // Negotiated ATT MTU. Zero until discovery completes.
+        uint16_t ble_handle_telemetry;   // Resolved characteristic handles from service discovery.
+        uint16_t ble_handle_commands;    // Zero means "not yet resolved"; do not write to it.
+        uint16_t ble_handle_informational;
+        bool ble_telemetry_subscribed;   // True once the CCCD write enabled notifications.
     } fs_device_params_t;
 
     typedef struct fs_device_descriptor
