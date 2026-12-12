@@ -71,6 +71,9 @@ static inline int configure_serial_port(int fd)
 
     // No hardware flow control
     options.c_cflag &= ~CRTSCTS;
+    // Enable receiver, ignore modem control lines (DTR/RTS/CD changes must not
+    // affect the link; matches the Windows backend disabling DTR/RTS control).
+    options.c_cflag |= CREAD | CLOCAL;
 
     // No software flow control
     options.c_iflag &= ~(IXON | IXOFF | IXANY);
@@ -78,14 +81,22 @@ static inline int configure_serial_port(int fd)
     // No output post-processing (for supporting binary transmissions)
     options.c_oflag &= ~OPOST;
 
-    /* set input mode (non-canonical, no echo,...) */
-    // options.c_lflag = 0;
-    options.c_iflag &= ~(ICRNL | INLCR | IGNCR);
+    // Raw binary mode: this is the Linux equivalent of the Windows fBinary path.
+    // Without it the tty keeps ICANON/ECHO/ISIG, which:
+    //   - holds responses without newlines in the line discipline until VTIME
+    //     expires (the handshake's short poll timeouts then starve -> -6),
+    //   - echoes our own commands back into the parser,
+    //   - turns ^C/^S/^Q bytes in binary payloads into signals (^S freezes the
+    //     process).
+    // Note termios settings persist per tty in the kernel, so ports previously
+    // left in raw mode by other tools masked this bug; fresh ports did not.
+    options.c_lflag = 0;                                  // non-canonical, no echo, no signals
+    options.c_iflag &= ~(ICRNL | INLCR | IGNCR | BRKINT | ISTRIP | PARMRK | INPCK);
 
-    options.c_cc[VTIME] = 10; /* inter-character timer 1 sec */
-    options.c_cc[VMIN] = 0;   /* blocking read disabled  */
+    options.c_cc[VTIME] = 0; // reads are driven by poll() in fs_receive_serial()
+    options.c_cc[VMIN] = 0;  // non-blocking read
 
-    tcflush(fd, TCIFLUSH);
+    tcflush(fd, TCIOFLUSH);
     // Set the options for the port
     if (tcsetattr(fd, TCSANOW, &options) != 0)
     {
