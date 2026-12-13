@@ -89,8 +89,26 @@ Heading and INS position
   known value. Non-volatile. In practice this is usually done automatically
   once a compatible GNSS is connected.
 - ``fs_set_ins_position`` — updates the INS position, typically from an
-  external GNSS system. Currently this function only resets the position to
-  zero.
+  external GNSS system. The position is sent as WGS84 latitude/longitude/
+  height (``.x`` = latitude [deg], ``.y`` = longitude [deg], ``.z`` =
+  height [m]).
+
+Date/time synchronization
+-------------------------
+
+.. code-block:: c
+
+    FS_API int fs_set_date_time(fs_device_info_t *device_handle, int day,
+                                int month, int year, int hour, int minute,
+                                int second, int millisecond,
+                                int timezone_hours);
+
+- Sets the device date/time. If a PPS signal was detected on the device in
+  the last second, the device backdates the time to the PPS edge.
+- Argument ranges: day 1–31, month 1–12, year >= 2020, hour 0–23,
+  minute 0–59, second 0–60 (leap seconds allowed), millisecond 0–999,
+  timezone offset −14…+14 hours from UTC. Invalid values are rejected with
+  a return value of ``-1``.
 
 Querying the device
 -------------------

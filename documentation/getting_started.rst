@@ -21,10 +21,17 @@ implementations:
 - **Linux** (C/C++) — UDP over Wi-Fi, serial (``/dev/ttyACM*`` / ``/dev/ttyUSB*``)
 - **Windows** (C/C++, MSVC or MinGW) — UDP over Wi-Fi, serial (``COM*``)
 - **ESP-IDF** (C/C++, ESP32) — UDP, ESP-NOW, UART with interrupt support
-- In-progress: **STM32**, **Android (NDK)**, **Python**, **MicroPython**, **C#**
+- **C#** — P/Invoke bindings for the exported API live in the ``csharp/``
+  directory and are built with ``./build_dotnet.sh`` (requires a native
+  ``DriverTrifecta`` library built first)
+- In-progress: **STM32**, **Android (NDK)**, **Python**, **MicroPython**
 
 See :doc:`porting` for the steps required to bring the driver to a new
 platform.
+
+The ``examples/`` directory of the repository contains small, buildable
+programs covering device scanning, streaming, configuration, saving, and
+replay.
 
 Installation
 ------------

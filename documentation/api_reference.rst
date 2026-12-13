@@ -184,7 +184,17 @@ Data export / viewing
                                fs_vector3_d_t *position_buffer);
 
 - Latest position (WGS84: latitude, longitude, height in m). Only
-  meaningful for GNSS-stabilized systems.
+  meaningful for GNSS-stabilized systems; only long-format (C2/C642)
+  packets carry GNSS position fields, other packet layouts return ``-1``.
+
+.. code-block:: c
+
+    FS_API int fs_get_device_diagnostics(fs_device_info_t *device_handle,
+                                         uint8_t *diagnostic_flags);
+
+- Diagnostic status bitflags (``fs_device_diagnostic_flags_t``) of the last
+  received packet: GNSS availability / RTK solution status, UTC sync state,
+  IMU health, etc.
 
 Packet helpers
 --------------
@@ -249,6 +259,26 @@ and decode one field in the standard units:
 
 - Velocity (m/s, ENU frame). Trifecta-M only.
 
+.. code-block:: c
+
+    FS_API int fs_heading_from_packet(const fs_packet_union_t *packet,
+                                      float *heading_deg);
+
+- Heading (yaw angle, degrees) extracted from the packet's quaternion. For
+  a GNSS-stabilized heading, check ``FS_DEVICE_DIAG_GNSS_RTK_MB`` via
+  ``fs_gnss_status_from_packet()`` first.
+
+.. code-block:: c
+
+    FS_API int fs_gnss_status_from_packet(const fs_packet_union_t *packet,
+                                          uint8_t *diagnostic_flags);
+
+- GNSS/INS diagnostic status bitflags from the packet
+  (``fs_device_diagnostic_flags_t`` bitmask: GNSS availability, RTK
+  fix/float/moving-baseline status, UTC sync, IMU health, ...). Equivalent
+  to the device-level ``fs_get_device_diagnostics()`` but read directly
+  from a (possibly replayed) packet.
+
 Device configuration
 --------------------
 
@@ -298,6 +328,18 @@ Device configuration
 
     FS_API int fs_set_ins_position(fs_device_info_t *device_handle,
                                    fs_vector3_d_t *position);
+
+.. code-block:: c
+
+    FS_API int fs_set_date_time(fs_device_info_t *device_handle, int day,
+                                int month, int year, int hour, int minute,
+                                int second, int millisecond,
+                                int timezone_hours);
+
+- Sets the device date/time. If a PPS signal was detected in the last
+  second, the device backdates the time to the PPS edge. ``second`` accepts
+  0–60 (leap seconds allowed) and ``timezone_hours`` is the UTC offset in
+  the range −14…+14.
 
 See :doc:`configuration` for details. Most of these are applied on device
 restart; ``fs_set_network_udp_port``, ``fs_set_ahrs_heading`` are

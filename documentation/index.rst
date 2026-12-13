@@ -33,7 +33,8 @@ Additional resources
 - **Source repository:** `Trifecta-Driver <https://github.com/Triangle-Man-LLC/Trifecta-Driver>`_
 - **License:** see the ``LICENSE`` file in the repository root.
 
-.. todo::
-
-   Examples for the supported platforms (ESP-IDF, Linux, Windows, Android)
-   will be added here once the examples directory is finalized.
+- **Examples:** the ``examples/`` directory of the repository contains
+  buildable programs demonstrating device discovery, streaming,
+  configuration, saving, and replay.
+- **C# bindings:** the ``csharp/`` directory contains P/Invoke bindings for
+  the exported API, buildable with ``./build_dotnet.sh``.

@@ -14,7 +14,9 @@ This repository contains driver software for the <b>Intelligent Sensor Fusion</b
 ![Docs](https://github.com/Triangle-Man-LLC/Trifecta-Driver/actions/workflows/build_docs.yml/badge.svg)
 
 ### Installation and Usage ###
-Currently supported platforms/languages are <b>ESP-IDF (C/C++)</b>, <b>Linux (C/C++)</b>, <b>Windows (C/C++)</b>. (Platforms/languages with in-progress support: <b>STM32 (C/C++)</b>, <b>Android (NDK)</b>, <b>Python</b>, <b>Micropython</b>, <b>C#</b>.) 
+Currently supported platforms/languages are <b>ESP-IDF (C/C++)</b>, <b>Linux (C/C++)</b>, <b>Windows (C/C++)</b>, and <b>C# (via P/Invoke interop)</b> — see the <a href="/csharp">`csharp/</a>` folder and <code>build_dotnet.sh</code>. (Platforms/languages with in-progress support: <b>STM32 (C/C++)</b>, <b>Android (NDK)</b>, <b>Python</b>, <b>Micropython</b>.) 
+
+Ready-to-build example programs (device scanning and streaming) live in the <a href="/examples">`examples/</a>` directory.
 
 ### Porting the Drivers to Another Platform ###
 

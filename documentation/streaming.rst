@@ -103,6 +103,8 @@ Notes:
   ``FS_RUN_STATUS_IDLE`` when stationary.
 - ``fs_get_position()`` — only meaningful for GNSS-stabilized systems
   (e.g. Trifecta-M); for a plain IMU/AHRS it has little meaning.
+- ``fs_get_device_diagnostics()`` — GNSS/IMU diagnostic status bitflags
+  (see :doc:`packets`).
 
 Extracting values from packets
 ------------------------------
@@ -121,6 +123,10 @@ replay file), use the helper functions to decode fields in the correct units:
   device has no magnetometer.
 - ``fs_barometric_pressure_from_packet()`` — barometric pressure (Pa).
 - ``fs_velocity_from_packet()`` — velocity (m/s), Trifecta-M only.
+- ``fs_heading_from_packet()`` — heading (yaw, degrees) from the packet's
+  quaternion.
+- ``fs_gnss_status_from_packet()`` — GNSS/INS diagnostic status bitflags
+  (RTK fix/float/moving-baseline, UTC sync, ...).
 
 See :doc:`api_reference` for exact signatures and :doc:`packets` for the
 fields each packet family carries.

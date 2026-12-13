@@ -215,6 +215,10 @@ Diagnostic flags are reported in ``diagnostic_flag``:
        FS_DEVICE_DIAG_GNSS_RTK_EXT = 0x80,
    } fs_device_diagnostic_flags_t;
 
+The flags of the latest received packet can be read with
+``fs_get_device_diagnostics()``, or extracted directly from a packet
+(e.g. from a replay file) with ``fs_gnss_status_from_packet()``.
+
 Broadcast Packet
 ----------------
 
