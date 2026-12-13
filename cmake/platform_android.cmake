@@ -99,6 +99,7 @@ target_sources(DriverTrifecta PRIVATE
     android/FS_Trifecta_Interfaces_Serial.c
     android/FS_Trifecta_Interfaces_Networked.c
     android/FS_Trifecta_JNI_Packet_Unpack.c
+    android/FS_Trifecta_JNI_Bindings.c
 )
 
 target_compile_definitions(DriverTrifecta PRIVATE PLATFORM_ANDROID)
