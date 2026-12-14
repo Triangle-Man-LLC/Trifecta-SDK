@@ -480,6 +480,65 @@ extern "C"
     typedef struct fs_imu_composite_packet_64_2 fs_imu_composite_packet_64_2_t;
     FS_STATIC_ASSERT(sizeof(fs_imu_composite_packet_64_2_t) == 185, "fs_imu_composite_packet_64_2_t size mismatch");
 
+    /// @brief High-rate IMU packet: raw per-sensor data and nothing else.
+    ///
+    /// Carries the unprocessed accelerometer and gyroscope values for each IMU,
+    /// with no orientation, no compensated/denoised channels and no calibration
+    /// applied, so that a host can do its own filtering or Allan-variance analysis
+    /// on data the on-device filters have never seen.
+    ///
+    /// This is the payload behind HR_PACKET_TYPE_IMU. It is emitted only when the
+    /// device is sampling faster than its pipeline runs, and only on the link that
+    /// was asked for it (USB-CDC); see the raw-output commands.
+    ///
+    /// At 1 kHz this is 89 bytes per sample, about 89 kB/s before base64 framing
+    /// (which adds a third). The 16-deep packet queue therefore holds only 16 ms of
+    /// history, so a consumer that stalls will see gaps rather than back-pressure.
+    FS_PACKED_BEGIN
+    struct fs_imu_high_rate_packet
+    {
+        uint8_t type;  // Packet type, one of the HR_PACKET_TYPE_* values
+        uint32_t time; // Current time (in RTOS ticks)
+
+        /// @brief Count of high-rate samples produced since boot, incrementing by
+        ///        one per packet. The packet queue drops its oldest entry when full,
+        ///        so a receiver needs this to tell "no data" from "lost data"; the
+        ///        time field cannot be relied on for it unless the RTOS tick rate
+        ///        happens to equal the sample rate.
+        uint32_t sample_index;
+
+        float ax0; // Unprocessed accelerometer value x, IMU 0
+        float ay0; // Unprocessed accelerometer value y, IMU 0
+        float az0; // Unprocessed accelerometer value z, IMU 0
+        float gx0; // Unprocessed gyroscope value x, IMU 0
+        float gy0; // Unprocessed gyroscope value y, IMU 0
+        float gz0; // Unprocessed gyroscope value z, IMU 0
+
+        float ax1; // Unprocessed accelerometer value x, IMU 1
+        float ay1; // Unprocessed accelerometer value y, IMU 1
+        float az1; // Unprocessed accelerometer value z, IMU 1
+        float gx1; // Unprocessed gyroscope value x, IMU 1
+        float gy1; // Unprocessed gyroscope value y, IMU 1
+        float gz1; // Unprocessed gyroscope value z, IMU 1
+
+        float ax2; // Unprocessed accelerometer value x, IMU 2
+        float ay2; // Unprocessed accelerometer value y, IMU 2
+        float az2; // Unprocessed accelerometer value z, IMU 2
+        float gx2; // Unprocessed gyroscope value x, IMU 2
+        float gy2; // Unprocessed gyroscope value y, IMU 2
+        float gz2; // Unprocessed gyroscope value z, IMU 2
+
+        /// @brief Temperature of each IMU, scaled per RESCALE_TEMP_C_TO_INT16().
+        ///        Present so the host can redo the temperature compensation itself;
+        ///        the on-device path has already applied it by this point.
+        int16_t temperature[3];
+
+        uint8_t diagnostic_flag; // Bitflag of fs_device_diagnostic_flags_t
+        uint8_t reserved;        // Reserved for future use
+    } FS_PACKED_END;
+    typedef struct fs_imu_high_rate_packet fs_imu_high_rate_packet_t;
+    FS_STATIC_ASSERT(sizeof(fs_imu_high_rate_packet_t) == 89, "fs_imu_high_rate_packet_t size mismatch");
+
     FS_PACKED_BEGIN
     union fs_packet_union
     {
@@ -489,6 +548,7 @@ extern "C"
         fs_imu_composite_packet_64_t composite64;
         fs_imu_regular_packet_64_t regular64;
         fs_imu_composite_packet_64_2_t composite64_2;
+        fs_imu_high_rate_packet_t high_rate;
     } FS_PACKED_END;
     typedef union fs_packet_union fs_packet_union_t;
     FS_STATIC_ASSERT(sizeof(fs_packet_union_t) == 185, "fs_packet_union_t size mismatch");

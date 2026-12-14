@@ -344,6 +344,47 @@ public unsafe struct FsImuCompositePacket64_2
     // Size: 185 bytes (matches C)
 }
 
+/// <summary>
+/// High-rate IMU packet: raw per-sensor data and nothing else.
+///
+/// Carries unprocessed accelerometer and gyroscope values for each IMU, with no
+/// orientation, no compensated/denoised channels and no calibration applied, so a
+/// host can do its own filtering or Allan-variance analysis on data the on-device
+/// filters have never seen.
+///
+/// Emitted only when the device samples faster than its pipeline runs, and only on
+/// the link that asked for it (USB-CDC). At 1 kHz this is 89 bytes per sample, about
+/// 89 kB/s before base64 framing, and the device-side packet queue is 16 deep, so a
+/// stalled consumer sees gaps rather than back-pressure.
+/// </summary>
+[StructLayout(LayoutKind.Sequential, Pack = 1)]
+public unsafe struct FsImuHighRatePacket
+{
+    public byte type;   // uint8_t - one of the HR_PACKET_TYPE_* values
+    public uint time;   // uint32_t, in RTOS ticks
+
+    /// <summary>
+    /// Count of high-rate samples produced since boot, incrementing by one per
+    /// packet. The device drops its oldest queued packet when full, so this is how a
+    /// receiver tells "no data" from "lost data".
+    /// </summary>
+    public uint sample_index;
+
+    public float ax0, ay0, az0, gx0, gy0, gz0; // IMU 0
+    public float ax1, ay1, az1, gx1, gy1, gz1; // IMU 1
+    public float ax2, ay2, az2, gx2, gy2, gz2; // IMU 2
+
+    // int16_t temperature[3];
+    public fixed short temperature[3];
+
+    // uint8_t diagnostic_flag;
+    public byte diagnostic_flag;
+
+    // uint8_t reserved;
+    public byte reserved;
+    // Size: 89 bytes (matches C)
+}
+
 [StructLayout(LayoutKind.Explicit, Size = 185)]
 public struct FsPacketUnion
 {
@@ -364,4 +405,7 @@ public struct FsPacketUnion
 
     [FieldOffset(0)]
     public FsImuCompositePacket64_2 Composite64_2;
+
+    [FieldOffset(0)]
+    public FsImuHighRatePacket HighRate;
 }
