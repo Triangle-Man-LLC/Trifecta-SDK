@@ -20,7 +20,7 @@
 #define FS_MAX_DATA_LENGTH 512
 
 #define FS_MAX_CMD_QUEUE_LENGTH 16
-#define FS_MAX_CMD_LENGTH 256
+#define FS_MAX_CMD_LENGTH 512 // Must be >= FS_MAX_DATA_LENGTH so that a single RX chunk can never truncate a command (e.g. long calibration commands)
 
 #define FS_MAX_DEVICE_PATH_LENGTH 256
 #define FS_MAX_IP_ADDRESS_LENGTH 64
