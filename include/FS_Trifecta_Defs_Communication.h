@@ -74,8 +74,22 @@ extern "C"
                        // If the OTA was bad, it will revert to factory firmware or previous known working firmware.
                        // OTA sources can be received from UART, USB, or TCP.
 
-        CMD_DISPLAYMODE = 'D' // Set display mode (0 = ACCEL, 1 = GYRO, etc.) "D<MODE 0-9>;"
+        CMD_DISPLAYMODE = 'D', // Set display mode (0 = ACCEL, 1 = GYRO, etc.) "D<MODE 0-9>;"
+
+        CMD_SET_FRAMING_MODE = 'G' // Select the outbound serial framing: "G0;" for base64
+                                   // (PACKET_HEADER ':' ... PACKET_FOOTER '!'), "G1;" for
+                                   // binary (PACKET_HEADER_V2 '@' ... PACKET_FOOTER '!').
+                                   // Defaults to base64 on boot. Binary omits base64's 33%
+                                   // overhead, which matters at high rates; note that the
+                                   // raw payload can itself contain '@' and '!'.
     } fs_command_t;
+
+    /// @brief Outbound framing applied to streamed packets on the serial links
+    typedef enum fs_framing_mode
+    {
+        FS_FRAMING_BASE64 = 0, // ':' + base64(payload) + '!'
+        FS_FRAMING_BINARY = 1, // '@' + raw payload + '!'
+    } fs_framing_mode_t;
 
     /// @brief Communication mode between the device and the host (this machine)
     typedef enum fs_communication_mode
