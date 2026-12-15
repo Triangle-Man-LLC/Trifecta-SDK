@@ -325,6 +325,16 @@ int obtain_packet_length(int packet_type)
     case C642_PACKET_TYPE_RESERVED:
         packet_length = sizeof(fs_imu_composite_packet_64_2_t);
         break;
+    case HR_PACKET_TYPE_IMU:
+    case HR_PACKET_TYPE_RESERVED_1:
+    case HR_PACKET_TYPE_RESERVED_2:
+    case HR_PACKET_TYPE_RESERVED_3:
+        packet_length = sizeof(fs_imu_high_rate_packet_t);
+        break;
+    // HR64_PACKET_TYPE_* deliberately has no case: no 64-bit high-rate payload is
+    // defined, and reporting its length as the 32-bit one would mis-parse every
+    // field after the type byte. Falling through to the default makes it a known
+    // rejection instead of plausible-looking garbage.
     default:
         return 0;
     }
@@ -522,4 +532,40 @@ fs_delimiter_indices_t fs_scan_delimiters(const uint8_t *buffer, size_t len)
     }
 
     return result;
+}
+
+int fs_framed_packet_span(const fs_delimiter_indices_t *indices,
+                          size_t *out_start,
+                          size_t *out_len)
+{
+    if (!indices || !out_start || !out_len)
+        return -1;
+
+    if (indices->exclam_index < 0)
+        return -1;
+
+    // A binary frame takes precedence: '@' carries raw bytes and can only appear as
+    // a delimiter, whereas ':' can occur inside base64 output as ordinary text.
+    int header_index;
+    if (indices->binary_index >= 0)
+        header_index = indices->binary_index;
+    else if (indices->colon_index >= 0)
+        header_index = indices->colon_index;
+    else
+        return -1;
+
+    size_t start = (size_t)header_index + 1;
+    size_t exclam = (size_t)indices->exclam_index;
+
+    if (exclam <= start)
+        return -1;
+
+    // The payload occupies [header_index + 1, exclam_index - 1], so its length is
+    // exclam_index - start. Writing this in one place is the point: the binary
+    // branch used to carry a stray "- 1" that dropped the final byte of every
+    // binary packet, and a unit test could not see it because it re-derived the
+    // same expression locally instead of calling this.
+    *out_start = start;
+    *out_len = exclam - start;
+    return 0;
 }

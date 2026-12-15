@@ -66,6 +66,20 @@ public enum FsCommand : byte
     CMD_OTA = (byte)'@',                // Begin/end OTA update "@1;" / "@0;"
 
     CMD_DISPLAYMODE = (byte)'D',        // Set display mode "D<MODE 0-9>;"
+
+    CMD_SET_FRAMING_MODE = (byte)'G',   // Select outbound framing "G0;" base64, "G1;" binary
+}
+
+/// <summary>
+/// Outbound framing applied to streamed packets on the serial links.
+/// </summary>
+public enum FsFramingMode : int
+{
+    /// <summary>':' + base64(payload) + '!'</summary>
+    FS_FRAMING_BASE64 = 0,
+
+    /// <summary>'@' + raw payload + '!' - avoids base64's 33% overhead.</summary>
+    FS_FRAMING_BINARY = 1,
 }
 
 public enum FsCommunicationMode : int

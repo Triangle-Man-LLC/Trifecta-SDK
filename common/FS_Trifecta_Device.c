@@ -187,14 +187,21 @@ int fs_device_process_packets_serial(fs_device_info_t *device_handle, const void
         if (indices.binary_index != -1 && indices.exclam_index > indices.binary_index)
         {
             // Binary packet
-            size_t packet_start = indices.binary_index + 1;
-            size_t packet_len = indices.exclam_index - packet_start - 1;
+            size_t packet_start = 0;
+            size_t packet_len = 0;
 
-            fs_log_output("[Trifecta-Device] Detected Binary packet framing from %d to %d (length %zu)",
-                          indices.binary_index, indices.exclam_index, packet_len);
+            if (fs_framed_packet_span(&indices, &packet_start, &packet_len) != 0)
+            {
+                fs_log_output("[Trifecta-Device] Malformed binary packet delimiters");
+            }
+            else
+            {
+                fs_log_output("[Trifecta-Device] Detected Binary packet framing from %d to %d (length %zu)",
+                              indices.binary_index, indices.exclam_index, packet_len);
 
-            if (segment_packets(device_handle, &temp[packet_start], packet_len) <= 0)
-                fs_log_output("[Trifecta-Device] Failed to segment binary packet");
+                if (segment_packets(device_handle, &temp[packet_start], packet_len) <= 0)
+                    fs_log_output("[Trifecta-Device] Failed to segment binary packet");
+            }
 
             fs_cb_pop(&device_handle->data_buffer, NULL, indices.exclam_index + 1);
         }
@@ -202,8 +209,15 @@ int fs_device_process_packets_serial(fs_device_info_t *device_handle, const void
         else if (indices.colon_index != -1 && indices.exclam_index > indices.colon_index)
         {
             // Base64 packet
-            size_t payload_start = indices.colon_index + 1;
-            size_t payload_len = indices.exclam_index - payload_start;
+            size_t payload_start = 0;
+            size_t payload_len = 0;
+
+            if (fs_framed_packet_span(&indices, &payload_start, &payload_len) != 0)
+            {
+                fs_log_output("[Trifecta-Device] Malformed base64 packet delimiters");
+                fs_cb_pop(&device_handle->data_buffer, NULL, indices.exclam_index + 1);
+                continue;
+            }
 
             fs_log_output("[Trifecta-Device] Detected Base64 packet framing from %d to %d (payload length %zu)",
                           indices.colon_index, indices.exclam_index, payload_len);

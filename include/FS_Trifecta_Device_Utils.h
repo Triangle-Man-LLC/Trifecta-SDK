@@ -101,6 +101,19 @@ extern "C"
 
     fs_delimiter_indices_t fs_scan_delimiters(const uint8_t *buffer, size_t len);
 
+    /// @brief Resolve the payload extent of one framed packet from scanned delimiters.
+    ///
+    /// Prefers the binary framing ('@') over base64 (':') when both are present.
+    /// Both framings place the payload between the header and the '!'.
+    ///
+    /// @param indices   Delimiter positions from fs_scan_delimiters()
+    /// @param out_start Receives the offset of the first payload byte
+    /// @param out_len   Receives the payload length in bytes
+    /// @return 0 on success, -1 if the delimiters do not describe a packet
+    int fs_framed_packet_span(const fs_delimiter_indices_t *indices,
+                              size_t *out_start,
+                              size_t *out_len);
+
 #ifdef __cplusplus
 }
 #endif
