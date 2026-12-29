@@ -302,8 +302,12 @@ int fs_closedown(fs_device_info_t *device_handle)
     break;
   }
   fs_mutex_destroy(&device_handle->lock);
-  device_handle->device_params.communication_mode = FS_COMMUNICATION_MODE_UNINITIALIZED;
-  memset(device_handle, 0, sizeof(fs_device_info_t));
+  // Reset to the uninitialized template instead of a raw memset: a zeroed
+  // handle makes tcp_sock/udp_sock read as 0, so re-initializing the same
+  // handle afterwards would close() whatever occupies file descriptor 0
+  // (see fs_init_network_tcp_driver()/fs_init_network_udp_driver(), which
+  // treat any value >= 0 as an open socket).
+  *device_handle = FS_DEVICE_INFO_UNINITIALIZED;
   fs_log_output("[Trifecta] Closedown of driver succeeded, all resources are now released.");
   return 0;
 }
