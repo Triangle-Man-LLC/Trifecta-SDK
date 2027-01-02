@@ -385,16 +385,25 @@ int segment_packets(fs_device_info_t *device_handle,
 
         if (packet_length == 0)
         {
-            /* Not a binary packet → CSV or unknown format */
-            fs_log_output("[Trifecta-Device-Utils] Non-binary packet detected (CSV?)");
-            return 0;
+            /* Unknown byte (corruption, or the stream position desynced):
+             * skip it and rescan for the next header instead of discarding
+             * the whole buffer. Bailing out here used to poison the caller's
+             * byte stream permanently - one bad byte killed the stream for
+             * good, which looked exactly like the device disconnecting. */
+            fs_log_output("[Trifecta-Device-Utils] Skipping unknown byte 0x%02X at pos %zu (resync)",
+                          packet_type, pos);
+            pos += 1;
+            continue;
         }
 
         /* 3. Check for partial packet at end of buffer */
         if (pos + packet_length > rx_len)
         {
+            /* Truncated tail: keep everything already enqueued and report it;
+             * the caller's framing/circular buffer delivers the remaining
+             * bytes on a subsequent chunk. */
             fs_log_output("[Trifecta-Device-Utils] Partial packet detected: need more bytes");
-            return -1; /* or return 0 if you want to buffer partial packets */
+            return (int)packet_count;
         }
 
         /* 4. Copy into aligned local struct */
@@ -403,9 +412,12 @@ int segment_packets(fs_device_info_t *device_handle,
 
         if (pkt.composite.type != packet_type)
         {
-            fs_log_output("[Trifecta-Device-Utils] Packet type mismatch: header=%u struct=%u",
+            /* Desync indicator: skip one byte and rescan rather than
+             * dropping the rest of the buffer. */
+            fs_log_output("[Trifecta-Device-Utils] Packet type mismatch: header=%u struct=%u (resync)",
                           packet_type, pkt.composite.type);
-            return -1;
+            pos += 1;
+            continue;
         }
 
         if (packet_type >= C64_PACKET_TYPE_IMU && packet_type <= C64_PACKET_TYPE_RESERVED)
@@ -492,11 +504,16 @@ fs_delimiter_indices_t fs_scan_delimiters(const uint8_t *buffer, size_t len)
     {
         if (buffer[i] == PACKET_HEADER)
         {
-            b64_candidate = (int)i;
+            /* First header only, and only while no footer has been seen yet:
+             * a later ':' opens the NEXT frame in the buffer, and keeping it
+             * would pair this frame's footer with the wrong header. */
+            if (b64_candidate == -1 && result.exclam_index == -1)
+                b64_candidate = (int)i;
         }
         else if (buffer[i] == PACKET_HEADER_V2)
         {
-            bin_candidate = (int)i;
+            if (bin_candidate == -1 && result.exclam_index == -1)
+                bin_candidate = (int)i;
         }
         else if (buffer[i] == PACKET_FOOTER)
         {

@@ -19,9 +19,8 @@
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
 #ifndef MAX
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
-
 #define FS_CIRCULAR_BUFFER_SIZE FS_MAX_DATA_LENGTH // == 512
 
 #ifdef __cplusplus
